@@ -1,10 +1,50 @@
+import 'dart:convert';
 import 'package:postgres/postgres.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../models/member_model.dart';
 import '../utils/db.dart';
 import '../utils/format.dart';
 import '../utils/password.dart';
 
 class AuthController {
+  static const String _sessionStorageKey = 'rockpizza_saved_member';
+
+  Future<void> saveSession(MemberModel member) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final jsonStr = jsonEncode({
+        'id_pelanggan': member.idPelanggan,
+        'nama': member.nama,
+        'no_meja': member.noMeja,
+        'poin': member.poin,
+        'akumulasi_poin': member.akumulasiPoin,
+      });
+      await prefs.setString(_sessionStorageKey, jsonStr);
+    } catch (_) {}
+  }
+
+  Future<MemberModel?> loadSavedSession() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_sessionStorageKey);
+      if (raw == null || raw.isEmpty) return null;
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map<String, dynamic>) return null;
+      final member = MemberModel.fromMap(decoded);
+      if (member.idPelanggan.trim().isEmpty) return null;
+      return member;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> clearSession() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_sessionStorageKey);
+    } catch (_) {}
+  }
+
   Future<MemberModel> loginMember(
     String idMemberInput,
     String passwordInput,
